@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kedai Kopi Pesisir — Coastal Café Tycoon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --sand-bg: #f6efe2;
+      --ocean-deep: #0b5d7a;
+      --ocean-mid: #1697a6;
+      --coral: #e86f51;
+      --amber: #f4a261;
+      --navy: #143242;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #e8f1f2;
+      color: var(--navy);
+    }
+    #app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .rush-pulse {
+      animation: rushPulse 1.15s ease-in-out infinite;
+    }
+    @keyframes rushPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 111, 81, 0.55); }
+      50% { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(232, 111, 81, 0); }
+    }
+    .shop-scroll::-webkit-scrollbar { width: 5px; }
+    .shop-scroll::-webkit-scrollbar-track { background: transparent; }
+    .shop-scroll::-webkit-scrollbar-thumb { background: rgba(20, 50, 66, 0.18); border-radius: 99px; }
+    .btn-press:active:not(:disabled) { transform: scale(0.97); }
+    .hud-glass {
+      background: rgba(255, 252, 245, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(20, 50, 66, 0.08);
+    }
+    @media (max-width: 900px) {
+      #main-grid {
+        flex-direction: column;
+      }
+      #shop-panel {
+        width: 100% !important;
+        max-height: 44%;
+        border-left: none !important;
+        border-top: 1px solid rgba(20, 50, 66, 0.12);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Minimalist Top HUD -->
+    <header class="hud-glass z-20 px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-600 to-cyan-700 text-white flex items-center justify-center shadow-sm shrink-0 text-base" aria-hidden="true">☕</div>
+        <div class="leading-tight min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">Kedai Kopi Pesisir</h1>
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+            <span id="hud-day">Hari 1 · 08:00</span>
+            <span id="hud-phase-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="hud-phase">Pagi</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Core Metrics -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+        <div class="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center gap-1.5" title="Total Kas">
+          <span class="text-xs" aria-hidden="true">🪙</span>
+          <div>
+            <div class="text-[9px] uppercase tracking-wider font-bold text-amber-700 leading-none">Kas</div>
+            <div id="hud-cash" class="text-xs sm:text-sm font-extrabold text-amber-950 tabular-nums leading-tight">200</div>
+          </div>
+        </div>
+
+        <div class="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center gap-1.5" title="Laju Pendapatan per Detik">
+          <span class="text-xs" aria-hidden="true">📈</span>
+          <div>
+            <div class="text-[9px] uppercase tracking-wider font-bold text-emerald-700 leading-none">Pendapatan</div>
+            <div id="hud-income" class="text-xs sm:text-sm font-extrabold text-emerald-950 tabular-nums leading-tight">0.0/dtk</div>
+          </div>
+        </div>
+
+        <div class="px-2.5 py-1 rounded-xl bg-sky-50 border border-sky-200/80 flex items-center gap-1.5" title="Persentase Kepuasan Pelanggan">
+          <span id="hud-sat-icon" class="text-xs" aria-hidden="true">😊</span>
+          <div>
+            <div class="text-[9px] uppercase tracking-wider font-bold text-sky-700 leading-none">Kepuasan</div>
+            <div id="hud-satisfaction" class="text-xs sm:text-sm font-extrabold text-sky-950 tabular-nums leading-tight">100%</div>
+          </div>
+        </div>
+
+        <!-- Rush Hour Badge -->
+        <div id="rush-badge" class="hidden rush-pulse px-2.5 py-1 rounded-xl bg-orange-600 text-white text-[11px] font-extrabold items-center gap-1 shadow-sm">
+          <span aria-hidden="true">🔥</span>
+          <span>RUSH 2×</span>
+          <span id="rush-timer" class="tabular-nums bg-white/20 px-1.5 py-0.5 rounded-md text-[10px]">25s</span>
+        </div>
+      </div>
+
+      <!-- Compact Utility Controls -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-pause" type="button" class="btn-press px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition" title="Jeda atau lanjutkan">
+          ⏸ Jeda
+        </button>
+        <button id="btn-mute" type="button" class="btn-press w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm flex items-center justify-center transition" title="Suara aktif / senyap" aria-label="Suara">
+          🔊
+        </button>
+        <button id="btn-reset" type="button" class="btn-press px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition border border-rose-200/70" title="Reset progres tersimpan">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div id="main-grid" class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- 2D Game World Canvas -->
+      <section class="relative flex-1 min-w-0 min-h-0 bg-cyan-200">
+        <canvas id="game-canvas" aria-label="Area permainan Kedai Kopi Pesisir"></canvas>
+
+        <!-- Floating Compact Status Strip (Bottom Left of Canvas) -->
+        <div class="pointer-events-none absolute left-3 bottom-3 right-3 flex items-end justify-between gap-2">
+          <div class="hud-glass pointer-events-auto rounded-2xl px-3 py-2 shadow-sm flex items-center gap-3 text-[11px] font-semibold text-slate-700">
+            <span id="stat-seats">🪑 Kursi: 0/2</span>
+            <span id="stat-queue">🚶 Antre: 0</span>
+            <span id="stat-served">☕ Terlayani: 0</span>
+            <span id="save-indicator" class="hidden sm:inline text-emerald-700 font-medium">● Tersimpan</span>
+          </div>
+
+          <button id="btn-brew-boost" type="button" class="btn-press pointer-events-auto rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-xs sm:text-sm px-3.5 py-2 shadow-lg shadow-orange-900/20 flex items-center gap-1.5 border border-white/30">
+            <span aria-hidden="true">⚡</span>
+            <span>Bantu Seduh</span>
+          </button>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="hidden absolute inset-0 bg-slate-900/35 backdrop-blur-[2px] flex items-center justify-center z-10">
+          <div class="hud-glass rounded-3xl px-6 py-5 text-center shadow-xl max-w-xs w-full mx-4">
+            <div class="text-2xl mb-1" aria-hidden="true">☕</div>
+            <h2 class="text-lg font-extrabold text-slate-900">Permainan Dijeda</h2>
+            <p class="text-xs text-slate-600 mt-1 mb-4">Progres kedaimu tersimpan otomatis di browser ini.</p>
+            <button id="btn-resume-overlay" type="button" class="btn-press w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-bold text-sm transition shadow">
+              ▶ Lanjutkan
+            </button>
+          </div>
+        </div>
+
+        <!-- Subtle Toast -->
+        <div id="toast-box" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 transition-all duration-300 opacity-0 -translate-y-2">
+          <div id="toast-text" class="px-3.5 py-1.5 rounded-full bg-slate-900/88 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+        </div>
+      </section>
+
+      <!-- Upgrade Shop Side Panel -->
+      <aside id="shop-panel" class="w-80 xl:w-[340px] shrink-0 bg-[#fbf7f0] border-l border-slate-900/10 flex flex-col min-h-0">
+        <div class="px-4 py-3 border-b border-slate-900/10 flex items-center justify-between bg-white/60">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Toko Upgrade</h2>
+            <p class="text-[11px] text-slate-500">Bandingkan biaya vs proyeksi pendapatan/dtk</p>
+          </div>
+          <span id="rush-shop-note" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70">Normal 1×</span>
+        </div>
+
+        <div id="upgrade-list" class="shop-scroll flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+
+        <!-- Daily Cycle / Rush Hour Mini Bar -->
+        <div class="px-4 py-2.5 border-t border-slate-900/10 bg-white/60">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1">
+            <span id="cycle-label">Jam Ramai (Rush Hour)</span>
+            <span id="cycle-countdown" class="tabular-nums text-slate-800">Segera</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+            <div id="cycle-progress" class="h-full rounded-full bg-gradient-to-r from-teal-500 via-amber-400 to-orange-500 transition-all duration-300" style="width: 15%"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal (in-page, never confirm()) -->
+  <div id="reset-modal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl border border-slate-200">
+      <h3 class="text-base font-extrabold text-slate-900">Reset Progres Permainan?</h3>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+        Saldo kembali ke <strong>200 koin</strong>, 1 stasiun seduh, dan 2 kursi. Semua data tersimpan di perangkat ini akan dihapus.
+      </p>
+      <div class="flex gap-2 mt-4">
+        <button id="btn-cancel-reset" type="button" class="btn-press flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+          Batal
+        </button>
+        <button id="btn-confirm-reset" type="button" class="btn-press flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-sm">
+          Ya, Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'kedai_kopi_pesisir_save_v1';
+
+      // Menu pesisir Makassar / coastal snacks & coffee
+      const MENU_ITEMS = [
+        { name: 'Es Kopi Losari', price: 22, color: '#6b3e26', icon: '☕' },
+        { name: 'Kopi Susu Aren', price: 25, color: '#8d5524', icon: '🧋' },
+        { name: 'Pisang Epe', price: 20, color: '#e9c46a', icon: '🍌' },
+        { name: 'Jalangkote', price: 19, color: '#d48c46', icon: '🥟' },
+        { name: 'Es Kelapa Kopi', price: 26, color: '#4ea8de', icon: '🥥' }
+      ];
+
+      const CUSTOMER_PALETTES = [
+        { shirt: '#2a9d8f', hair: '#2b2d42', skin: '#f1c27d' },
+        { shirt: '#e76f51', hair: '#3d2c2e', skin: '#e0ac69' },
+        { shirt: '#457b9d', hair: '#1d1e22', skin: '#f4c7a1' },
+        { shirt: '#e9c46a', hair: '#4a3228', skin: '#c68642' },
+        { shirt: '#8338ec', hair: '#2b2d42', skin: '#f1c27d' },
+        { shirt: '#3a86ff', hair: '#3a2618', skin: '#e0ac69' }
+      ];
+
+      const UPGRADE_DEFS = [
+        {
+          id: 'brewer',
+          name: 'Mesin Seduh Cepat',
+          shortLabel: 'Faster Brewer',
+          icon: '⚙️',
+          maxLevel: 8,
+          baseCost: 75,
+          costMult: 1.62,
+          desc: (lvl) => `Waktu seduh ${getBrewDuration(lvl).toFixed(2)} dtk → ${getBrewDuration(lvl + 1).toFixed(2)} dtk`
+        },
+        {
+          id: 'seats',
+          name: 'Kursi Pesisir Ekstra',
+          shortLabel: 'Extra Seats',
+          icon: '🪑',
+          maxLevel: 8, // level equals seat count, starts at 2
+          baseCost: 90,
+          costMult: 1.58,
+          desc: (lvl) => `Kapasitas duduk ${lvl} → ${lvl + 1} slot kursi`
+        },
+        {
+          id: 'tipjar',
+          name: 'Wadah Tip Kerang',
+          shortLabel: 'Tip Jar',
+          icon: '🫙',
+          maxLevel: 8,
+          baseCost: 60,
+          costMult: 1.55,
+          desc: (lvl) => `Bonus tip +${lvl * 22}% → +${(lvl + 1) * 22}% per checkout`
+        },
+        {
+          id: 'staff',
+          name: 'Staf Barista Pembantu',
+          shortLabel: 'Staff Helper',
+          icon: '🧑‍🍳',
+          maxLevel: 6,
+          baseCost: 130,
+          costMult: 1.72,
+          desc: (lvl) => lvl === 0
+            ? 'Otomatisasi seduh & checkout (+50% kapasitas)'
+            : `Staf ${lvl} → ${lvl + 1} orang (+50% kecepatan otomatis)`
+        }
+      ];
+
+      // Default initial state strictly matching prompt requirements
+      function createInitialState() {
+        return {
+          cash: 200,
+          totalEarned: 0,
+          brewerLevel: 1,     // 1 unit stasiun penyeduhan
+          seatsLevel: 2,      // 2 slot kapasitas tempat duduk
+          tipLevel: 0,        // Wadah tip belum dibeli
+          staffLevel: 0,      // Belum ada staf pembantu
+          servedCount: 0,
+          leftAngryCount: 0,
+          recentOutcomes: [], // rolling last 20 customer outcomes (1 = satisfied, 0 = angry)
+          day: 1,
+          dayClockSec: 0,     // 0..110 sec per in-game day cycle
+          rushActive: false,
+          rushRemaining: 0,
+          muted: false,
+          savedAt: Date.now()
+        };
+      }
+
+      let state = createInitialState();
+      let paused = false;
+      let spawnTimer = 1.6;
+      let autoSaveTimer = 0;
+      let brewStationFlash = 0;
+      let uiRefreshTimer = 0;
+      let toastTimeout = null;
+      let audioCtx = null;
+
+      // Rolling income tracker (last 10 seconds)
+      let incomeEvents = []; // { time, amount }
+      let simTime = 0;
+
+      // Entities in 2D world
+      let nextCustomerId = 1;
+      let customers = [];
+      let floatingTexts = [];
+      let steamParticles = [];
+      let splashParticles = [];
+      let clouds = [
+        { x: 0.12, y: 0.13, scale: 1.0, speed: 0.008 },
+        { x: 0.54, y: 0.09, scale: 0.78, speed: 0.006 },
+        { x: 0.85, y: 0.16, scale: 1.15, speed: 0.005 }
+      ];
+      let boats = [
+        { x: 0.22, dir: 1, speed: 0.007, scale: 0.9 },
+        { x: 0.76, dir: -1, speed: 0.005, scale: 0.65 }
+      ];
+      let staffWalkPhase = 0;
+
+      // Cycle config (seconds)
+      const DAY_LENGTH_SEC = 110;
+      const RUSH_START_1 = 28;
+      const RUSH_START_2 = 74;
+      const RUSH_DURATION = 22;
+
+      // DOM refs
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const hudCash = document.getElementById('hud-cash');
+      const hudIncome = document.getElementById('hud-income');
+      const hudSatisfaction = document.getElementById('hud-satisfaction');
+      const hudSatIcon = document.getElementById('hud-sat-icon');
+      const hudDay = document.getElementById('hud-day');
+      const hudPhase = document.getElementById('hud-phase');
+      const hudPhaseDot = document.getElementById('hud-phase-dot');
+      const rushBadge = document.getElementById('rush-badge');
+      const rushTimerEl = document.getElementById('rush-timer');
+      const rushShopNote = document.getElementById('rush-shop-note');
+      const statSeats = document.getElementById('stat-seats');
+      const statQueue = document.getElementById('stat-queue');
+      const statServed = document.getElementById('stat-served');
+      const saveIndicator = document.getElementById('save-indicator');
+      const upgradeList = document.getElementById('upgrade-list');
+      const cycleLabel = document.getElementById('cycle-label');
+      const cycleCountdown = document.getElementById('cycle-countdown');
+      const cycleProgress = document.getElementById('cycle-progress');
+      const pauseOverlay = document.getElementById('pause-overlay');
+      const btnPause = document.getElementById('btn-pause');
+      const btnMute = document.getElementById('btn-mute');
+      const btnBrewBoost = document.getElementById('btn-brew-boost');
+      const resetModal = document.getElementById('reset-modal');
+
+      // Layout geometry (recomputed on resize)
+      let W = 800;
+      let H = 500;
+      let layout = {};
+
+      // ---- Economy Formulas ----
+      function getBrewDuration(brewerLevel) {
+        return Math.max(0.55, 3.2 * Math.pow(0.80, Math.max(0, brewerLevel - 1)));
+      }
+
+      function getBaseSpawnInterval(seatsLevel) {
+        return Math.max(1.5, 4.2 - Math.max(0, seatsLevel - 2) * 0.14);
+      }
+
+      function getEffectiveSpawnInterval(seatsLevel, rushActive) {
+        const base = getBaseSpawnInterval(seatsLevel);
+        return rushActive ? base / 2 : base;
+      }
+
+      function getAvgOrderPrice() {
+        let sum = 0;
+        for (const item of MENU_ITEMS) sum += item.price;
+        return sum / MENU_ITEMS.length;
+      }
+
+      function getTipMultiplier(tipLevel) {
+        return 1 + tipLevel * 0.22;
+      }
+
+      function getUpgradeLevel(id, s = state) {
+        if (id === 'brewer') return s.brewerLevel;
+        if (id === 'seats') return s.seatsLevel;
+        if (id === 'tipjar') return s.tipLevel;
+        if (id === 'staff') return s.staffLevel;
+        return 0;
+      }
+
+      function getUpgradeCost(def, currentLevel) {
+        const exp = def.id === 'seats' ? currentLevel - 2 : (def.id === 'brewer' ? currentLevel - 1 : currentLevel);
+        return Math.round(def.baseCost * Math.pow(def.costMult, Math.max(0, exp)));
+      }
+
+      function calcProjectedIncomePerSec(s, includeRush = s.rushActive) {
+        const avgOrder = getAvgOrderPrice() * getTipMultiplier(s.tipLevel);
+        const brewTime = getBrewDuration(s.brewerLevel);
+        const staffBoost = 1 + s.staffLevel * 0.50;
+        const serviceCapPerSec = staffBoost / brewTime;
+        const spawnRate = 1 / getEffectiveSpawnInterval(s.seatsLevel, includeRush);
+        const avgDwell = brewTime + 2.2;
+        const demandConcurrency = spawnRate * avgDwell;
+        const seatFactor = Math.min(1, s.seatsLevel / Math.max(1.4, demandConcurrency));
+        const effectiveArrival = spawnRate * (0.62 + 0.38 * seatFactor);
+        const servedPerSec = Math.min(effectiveArrival, serviceCapPerSec);
+        return servedPerSec * avgOrder;
+      }
+
+      function calcUpgradePreview(def) {
+        const curLvl = getUpgradeLevel(def.id);
+        const isMax = curLvl >= def.maxLevel;
+        const cost = isMax ? 0 : getUpgradeCost(def, curLvl);
+        const curIncome = calcProjectedIncomePerSec(state, state.rushActive);
+        if (isMax) {
+          return { curLvl, isMax, cost: 0, curIncome, nextIncome: curIncome, deltaIncome: 0, ratio: 0, paybackSec: 0 };
+        }
+        const sim = {
+          brewerLevel: state.brewerLevel,
+          seatsLevel: state.seatsLevel,
+          tipLevel: state.tipLevel,
+          staffLevel: state.staffLevel,
+          rushActive: state.rushActive
+        };
+        if (def.id === 'brewer') sim.brewerLevel += 1;
+        else if (def.id === 'seats') sim.seatsLevel += 1;
+        else if (def.id === 'tipjar') sim.tipLevel += 1;
+        else if (def.id === 'staff') sim.staffLevel += 1;
+
+        const nextIncome = calcProjectedIncomePerSec(sim, state.rushActive);
+        const deltaIncome = Math.max(0.05, nextIncome - curIncome);
+        const ratio = cost / deltaIncome;
+        const paybackSec = cost / deltaIncome;
+        return { curLvl, isMax, cost, curIncome, nextIncome, deltaIncome, ratio, paybackSec };
+      }
+
+      function getMeasuredIncomePerSec() {
+        const windowSec = 10;
+        const cutoff = simTime - windowSec;
+        while (incomeEvents.length && incomeEvents[0].time < cutoff) {
+          incomeEvents.shift();
+        }
+        let sum = 0;
+        for (const ev of incomeEvents) sum += ev.amount;
+        const elapsed = Math.min(windowSec, Math.max(2.5, simTime));
+        return sum / elapsed;
+      }
+
+      function getSatisfactionPct() {
+        if (state.recentOutcomes.length === 0) return 100;
+        let ok = 0;
+        for (const v of state.recentOutcomes) ok += v;
+        return Math.round((ok / state.recentOutcomes.length) * 100);
+      }
+
+      function recordOutcome(satisfied) {
+        state.recentOutcomes.push(satisfied ? 1 : 0);
+        if (state.recentOutcomes.length > 20) state.recentOutcomes.shift();
+      }
+
+      // ---- Audio Synth (Web Audio API) ----
+      function ensureAudio() {
+        if (state.muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime + delay;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function sfxCoin() {
+        playTone(880, 0.12, 'triangle', 0.09, 0);
+        playTone(1318, 0.18, 'sine', 0.08, 0.06);
+      }
+
+      function sfxBrewTap() {
+        playTone(420, 0.08, 'sine', 0.055, 0);
+        playTone(620, 0.09, 'triangle', 0.04, 0.03);
+      }
+
+      function sfxUpgrade() {
+        playTone(523.25, 0.14, 'triangle', 0.09, 0);
+        playTone(659.25, 0.14, 'triangle', 0.09, 0.07);
+        playTone(783.99, 0.24, 'sine', 0.1, 0.14);
+      }
+
+      function sfxAngry() {
+        playTone(230, 0.18, 'sawtooth', 0.05, 0);
+        playTone(170, 0.22, 'sawtooth', 0.045, 0.09);
+      }
+
+      function sfxRushBell() {
+        playTone(784, 0.22, 'triangle', 0.1, 0);
+        playTone(1046.5, 0.28, 'sine', 0.09, 0.12);
+        playTone(1046.5, 0.35, 'sine', 0.07, 0.32);
+      }
+
+      // ---- Persistence (localStorage wrapped in try/catch) ----
+      function saveGame(showFlash = false) {
+        try {
+          state.savedAt = Date.now();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (showFlash && saveIndicator) {
+            saveIndicator.textContent = '● Tersimpan';
+            saveIndicator.classList.remove('opacity-50');
+          }
+        } catch (_err) {}
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return false;
+          const base = createInitialState();
+          state = {
+            cash: Number.isFinite(parsed.cash) ? Math.max(0, parsed.cash) : base.cash,
+            totalEarned: Number.isFinite(parsed.totalEarned) ? Math.max(0, parsed.totalEarned) : 0,
+            brewerLevel: Number.isFinite(parsed.brewerLevel) ? Math.min(8, Math.max(1, Math.floor(parsed.brewerLevel))) : 1,
+            seatsLevel: Number.isFinite(parsed.seatsLevel) ? Math.min(8, Math.max(2, Math.floor(parsed.seatsLevel))) : 2,
+            tipLevel: Number.isFinite(parsed.tipLevel) ? Math.min(8, Math.max(0, Math.floor(parsed.tipLevel))) : 0,
+            staffLevel: Number.isFinite(parsed.staffLevel) ? Math.min(6, Math.max(0, Math.floor(parsed.staffLevel))) : 0,
+            servedCount: Number.isFinite(parsed.servedCount) ? Math.max(0, Math.floor(parsed.servedCount)) : 0,
+            leftAngryCount: Number.isFinite(parsed.leftAngryCount) ? Math.max(0, Math.floor(parsed.leftAngryCount)) : 0,
+            recentOutcomes: Array.isArray(parsed.recentOutcomes) ? parsed.recentOutcomes.slice(-20).map((n) => (n ? 1 : 0)) : [],
+            day: Number.isFinite(parsed.day) ? Math.max(1, Math.floor(parsed.day)) : 1,
+            dayClockSec: Number.isFinite(parsed.dayClockSec) ? Math.max(0, parsed.dayClockSec % DAY_LENGTH_SEC) : 0,
+            rushActive: Boolean(parsed.rushActive),
+            rushRemaining: Number.isFinite(parsed.rushRemaining) ? Math.max(0, parsed.rushRemaining) : 0,
+            muted: Boolean(parsed.muted),
+            savedAt: Number.isFinite(parsed.savedAt) ? parsed.savedAt : Date.now()
+          };
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      // ---- Toast ----
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const txt = document.getElementById('toast-text');
+        if (!box || !txt) return;
+        txt.textContent = msg;
+        box.classList.remove('opacity-0', '-translate-y-2');
+        box.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          box.classList.remove('opacity-100', 'translate-y-0');
+          box.classList.add('opacity-0', '-translate-y-2');
+        }, 2300);
+      }
+
+      // ---- Resize & World Coordinates ----
+      function computeLayout() {
+        const horizonY = Math.round(H * 0.31);
+        const shoreY = Math.round(H * 0.45);
+        const deckY = Math.round(H * 0.49);
+        const counterX = Math.round(Math.max(92, W * 0.14));
+        const counterY = Math.round(deckY + Math.min(82, H * 0.16));
+        const counterW = Math.round(Math.min(185, Math.max(128, W * 0.23)));
+        const counterH = 54;
+
+        const seats = [];
+        const maxPossible = 8;
+        const cols = W < 540 ? 2 : 4;
+        const startX = Math.round(counterX + counterW + Math.min(68, W * 0.08));
+        const availW = Math.max(140, W - startX - 36);
+        const colStep = cols === 1 ? 0 : Math.min(108, availW / cols);
+        const rowY1 = Math.round(deckY + Math.min(58, H * 0.12));
+        const rowY2 = Math.round(rowY1 + Math.min(92, Math.max(72, H * 0.17)));
+
+        for (let i = 0; i < maxPossible; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const x = Math.round(Math.min(W - 44, startX + c * colStep + 26));
+          const y = r === 0 ? rowY1 : rowY2;
+          seats.push({ index: i, x, y });
+        }
+
+        const queueBaseX = Math.round(Math.max(54, counterX - 24));
+        const queueBaseY = Math.round(Math.min(H - 96, counterY + 112));
+
+        layout = {
+          horizonY, shoreY, deckY,
+          counterX, counterY, counterW, counterH,
+          seats,
+          queueBaseX, queueBaseY,
+          spawnX: W + 45,
+          spawnY: Math.round(Math.min(H - 72, rowY2 + 34))
+        };
+      }
+
+      function resizeCanvas() {
+        const parent = canvas.parentElement;
+        if (!parent) return;
+        const rect = parent.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(300, Math.floor(rect.width));
+        H = Math.max(260, Math.floor(rect.height));
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        computeLayout();
+      }
+
+      // ---- Customer AI & Queue Management ----
+      function getSeatOccupant(seatIndex) {
+        return customers.find((c) => c.seatIndex === seatIndex && (c.state === 'WALK_TO_SEAT' || c.state === 'WAITING_BREW' || c.state === 'SERVED'));
+      }
+
+      function findFreeSeat() {
+        for (let i = 0; i < state.seatsLevel; i++) {
+          if (!getSeatOccupant(i)) return i;
+        }
+        return -1;
+      }
+
+      function getQueueList() {
+        return customers.filter((c) => c.state === 'QUEUED').sort((a, b) => a.joinedAt - b.joinedAt);
+      }
+
+      function spawnCustomer() {
+        const maxQueue = 10;
+        if (getQueueList().length >= maxQueue) return;
+
+        const menu = MENU_ITEMS[Math.floor(Math.random() * MENU_ITEMS.length)];
+        const pal = CUSTOMER_PALETTES[Math.floor(Math.random() * CUSTOMER_PALETTES.length)];
+        const basePatience = state.rushActive ? 21 : 25;
+        const freeSeat = findFreeSeat();
+
+        const c = {
+          id: nextCustomerId++,
+          x: layout.spawnX,
+          y: layout.spawnY + (Math.random() * 14 - 7),
+          targetX: layout.queueBaseX,
+          targetY: layout.queueBaseY,
+          state: freeSeat >= 0 ? 'WALK_TO_SEAT' : 'QUEUED',
+          seatIndex: freeSeat,
+          joinedAt: simTime,
+          order: menu,
+          palette: pal,
+          patience: basePatience,
+          maxPatience: basePatience,
+          brewProgress: 0,
+          brewDuration: getBrewDuration(state.brewerLevel),
+          eatTimer: 0,
+          bobPhase: Math.random() * Math.PI * 2,
+          angry: false,
+          paid: false
+        };
+        customers.push(c);
+        realignQueueTargets();
+      }
+
+      function realignQueueTargets() {
+        const queue = getQueueList();
+        queue.forEach((c, idx) => {
+          const row = Math.floor(idx / 5);
+          const col = idx % 5;
+          c.targetX = Math.min(W - 56, layout.queueBaseX + col * 48);
+          c.targetY = Math.min(H - 64, layout.queueBaseY + row * 38);
+        });
+      }
+
+      function completeCheckout(c) {
+        if (c.paid) return;
+        c.paid = true;
+        const basePrice = c.order.price;
+        const tipBonus = Math.round(basePrice * (getTipMultiplier(state.tipLevel) - 1));
+        const total = basePrice + tipBonus;
+
+        state.cash += total;
+        state.totalEarned += total;
+        state.servedCount += 1;
+        recordOutcome(true);
+        incomeEvents.push({ time: simTime, amount: total });
+
+        sfxCoin();
+        const label = tipBonus > 0 ? `+${total} (tip +${tipBonus})` : `+${total}`;
+        floatingTexts.push({
+          x: c.x,
+          y: c.y - 36,
+          text: label,
+          color: '#0f766e',
+          life: 1.45,
+          maxLife: 1.45
+        });
+        for (let i = 0; i < 6; i++) {
+          splashParticles.push({
+            x: c.x,
+            y: c.y - 20,
+            vx: (Math.random() - 0.5) * 70,
+            vy: -Math.random() * 65 - 20,
+            color: i % 2 === 0 ? '#f4a261' : '#ffd166',
+            life: 0.55,
+            size: 3 + Math.random() * 2.5
+          });
+        }
+      }
+
+      function manualBrewBoost(targetCustomer = null) {
+        ensureAudio();
+        const waiting = customers
+          .filter((c) => c.state === 'WAITING_BREW')
+          .sort((a, b) => a.patience / a.maxPatience - b.patience / b.maxPatience);
+
+        const target = targetCustomer && targetCustomer.state === 'WAITING_BREW'
+          ? targetCustomer
+          : waiting[0];
+
+        if (!target) {
+          brewStationFlash = 0.2;
+          sfxBrewTap();
+          return;
+        }
+        target.brewProgress = Math.min(1, target.brewProgress + 0.36);
+        brewStationFlash = 0.32;
+        sfxBrewTap();
+
+        for (let i = 0; i < 4; i++) {
+          steamParticles.push({
+            x: target.x + (Math.random() - 0.5) * 16,
+            y: target.y - 18,
+            vy: -24 - Math.random() * 18,
+            life: 0.65,
+            maxLife: 0.65,
+            r: 4 + Math.random() * 4
+          });
+        }
+
+        if (target.brewProgress >= 1) {
+          target.state = 'SERVED';
+          target.eatTimer = 1.6;
+          target.patience = target.maxPatience;
+          floatingTexts.push({
+            x: target.x,
+            y: target.y - 34,
+            text: `${target.order.icon} Siap!`,
+            color: '#0e7490',
+            life: 0.9,
+            maxLife: 0.9
+          });
+        }
+      }
+
+      // ---- Simulation Step ----
+      function updateSimulation(dt) {
+        simTime += dt;
+        brewStationFlash = Math.max(0, brewStationFlash - dt);
+
+        state.dayClockSec += dt;
+        if (state.dayClockSec >= DAY_LENGTH_SEC) {
+          state.dayClockSec -= DAY_LENGTH_SEC;
+          state.day += 1;
+          showToast(`☀️ Hari ${state.day} dimulai!`);
+        }
+
+        if (state.rushActive) {
+          state.rushRemaining -= dt;
+          if (state.rushRemaining <= 0) {
+            state.rushActive = false;
+            state.rushRemaining = 0;
+            showToast('🌊 Rush Hour selesai — lalu lintas kembali normal');
+            renderShop();
+          }
+        } else {
+          const hitRush1 = state.dayClockSec >= RUSH_START_1 && state.dayClockSec < RUSH_START_1 + dt + 0.25;
+          const hitRush2 = state.dayClockSec >= RUSH_START_2 && state.dayClockSec < RUSH_START_2 + dt + 0.25;
+          if (hitRush1 || hitRush2) {
+            state.rushActive = true;
+            state.rushRemaining = RUSH_DURATION;
+            sfxRushBell();
+            showToast('🔥 RUSH HOUR! Pengunjung datang 2× lebih cepat!');
+            renderShop();
+          }
+        }
+
+        for (const cl of clouds) {
+          cl.x += cl.speed * dt;
+          if (cl.x > 1.2) cl.x = -0.2;
+        }
+        for (const b of boats) {
+          b.x += b.dir * b.speed * dt;
+          if (b.dir > 0 && b.x > 1.15) b.x = -0.15;
+          if (b.dir < 0 && b.x < -0.15) b.x = 1.15;
+        }
+        if (state.staffLevel > 0) {
+          staffWalkPhase += dt * (2.6 + state.staffLevel * 0.35);
+        }
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnCustomer();
+          const interval = getEffectiveSpawnInterval(state.seatsLevel, state.rushActive);
+          spawnTimer = interval * (0.88 + Math.random() * 0.24);
+        }
+
+        let freeSeat = findFreeSeat();
+        if (freeSeat >= 0) {
+          const queue = getQueueList();
+          if (queue.length > 0) {
+            const next = queue[0];
+            next.state = 'WALK_TO_SEAT';
+            next.seatIndex = freeSeat;
+            next.patience = Math.min(next.maxPatience, next.patience + 4);
+            realignQueueTargets();
+          }
+        }
+
+        const waitingBrew = customers
+          .filter((c) => c.state === 'WAITING_BREW')
+          .sort((a, b) => a.patience / a.maxPatience - b.patience / b.maxPatience);
+
+        const baseBrewRate = 1 / getBrewDuration(state.brewerLevel);
+        const totalAutoSpeed = baseBrewRate * (1 + state.staffLevel * 0.50);
+        if (waitingBrew.length > 0) {
+          const slotsServed = Math.min(waitingBrew.length, 1 + state.staffLevel);
+          const perSlotSpeed = totalAutoSpeed / Math.max(1, slotsServed === 1 ? 1 : slotsServed * 0.85);
+          for (let i = 0; i < slotsServed; i++) {
+            const target = waitingBrew[i];
+            target.brewProgress = Math.min(1, target.brewProgress + perSlotSpeed * dt);
+            if (Math.random() < dt * 2.8) {
+              steamParticles.push({
+                x: layout.counterX + layout.counterW * 0.45 + (Math.random() - 0.5) * 18,
+                y: layout.counterY - 12,
+                vy: -22 - Math.random() * 14,
+                life: 0.75,
+                maxLife: 0.75,
+                r: 3 + Math.random() * 3.5
+              });
+            }
+            if (target.brewProgress >= 1) {
+              target.state = 'SERVED';
+              target.eatTimer = state.staffLevel > 0 ? Math.max(0.85, 1.8 - state.staffLevel * 0.14) : 1.8;
+              target.patience = target.maxPatience;
+            }
+          }
+        }
+
+        const speed = 135;
+        for (let i = customers.length - 1; i >= 0; i--) {
+          const c = customers[i];
+          c.bobPhase += dt * 7;
+
+          if (c.state === 'WALK_TO_SEAT') {
+            const seat = layout.seats[c.seatIndex];
+            if (seat) {
+              c.targetX = seat.x;
+              c.targetY = seat.y - 4;
+            }
+            moveToward(c, c.targetX, c.targetY, speed, dt);
+            if (Math.hypot(c.targetX - c.x, c.targetY - c.y) < 3) {
+              c.state = 'WAITING_BREW';
+            }
+            c.patience -= dt * 0.5;
+          } else if (c.state === 'QUEUED') {
+            moveToward(c, c.targetX, c.targetY, speed * 0.9, dt);
+            c.patience -= dt * 1.05;
+          } else if (c.state === 'WAITING_BREW') {
+            c.patience -= dt * 0.78;
+          } else if (c.state === 'SERVED') {
+            c.eatTimer -= dt;
+            if (c.eatTimer <= 0) {
+              completeCheckout(c);
+              c.state = 'LEAVING';
+              c.seatIndex = -1;
+              c.targetX = layout.spawnX + 20;
+              c.targetY = layout.spawnY;
+            }
+          } else if (c.state === 'LEAVING') {
+            moveToward(c, c.targetX, c.targetY, speed * 1.12, dt);
+            if (c.x > W + 35) {
+              customers.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (!c.angry && (c.state === 'QUEUED' || c.state === 'WAITING_BREW' || c.state === 'WALK_TO_SEAT') && c.patience <= 0) {
+            c.angry = true;
+            c.state = 'LEAVING';
+            c.seatIndex = -1;
+            c.targetX = layout.spawnX + 20;
+            c.targetY = layout.spawnY;
+            state.leftAngryCount += 1;
+            recordOutcome(false);
+            sfxAngry();
+            floatingTexts.push({
+              x: c.x,
+              y: c.y - 34,
+              text: 'Kecewa!',
+              color: '#dc2626',
+              life: 1.2,
+              maxLife: 1.2
+            });
+            realignQueueTargets();
+          }
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 28 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+        for (let i = steamParticles.length - 1; i >= 0; i--) {
+          const p = steamParticles[i];
+          p.y += p.vy * dt;
+          p.x += Math.sin(simTime * 3 + i) * 8 * dt;
+          p.r += 4 * dt;
+          p.life -= dt;
+          if (p.life <= 0) steamParticles.splice(i, 1);
+        }
+        for (let i = splashParticles.length - 1; i >= 0; i--) {
+          const p = splashParticles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 170 * dt;
+          p.life -= dt;
+          if (p.life <= 0) splashParticles.splice(i, 1);
+        }
+
+        autoSaveTimer += dt;
+        if (autoSaveTimer >= 4) {
+          autoSaveTimer = 0;
+          saveGame(true);
+        }
+
+        uiRefreshTimer += dt;
+        if (uiRefreshTimer >= 0.2) {
+          uiRefreshTimer = 0;
+          updateHUD();
+        }
+      }
+
+      function moveToward(ent, tx, ty, spd, dt) {
+        const dx = tx - ent.x;
+        const dy = ty - ent.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= spd * dt || dist < 0.01) {
+          ent.x = tx;
+          ent.y = ty;
+        } else {
+          ent.x += (dx / dist) * spd * dt;
+          ent.y += (dy / dist) * spd * dt;
+        }
+      }
+
+      // ---- 2D Coastal Scene Renderer ----
+      function getDayPhaseInfo() {
+        const pct = state.dayClockSec / DAY_LENGTH_SEC;
+        if (pct < 0.30) return { label: 'Pagi', hour: 7 + Math.floor(pct / 0.30 * 4), dot: '#fbbf24', skyTop: '#56b4d3', skyBot: '#c7eef2', sunY: 0.20, seaTint: '#0e8fa3' };
+        if (pct < 0.62) return { label: 'Siang', hour: 11 + Math.floor((pct - 0.30) / 0.32 * 4), dot: '#f59e0b', skyTop: '#2e97c2', skyBot: '#b5e8f2', sunY: 0.13, seaTint: '#0b8199' };
+        if (pct < 0.86) return { label: 'Sore', hour: 15 + Math.floor((pct - 0.62) / 0.24 * 3), dot: '#f97316', skyTop: '#d97a54', skyBot: '#fbd1a2', sunY: 0.24, seaTint: '#166e85' };
+        return { label: 'Senja', hour: 18 + Math.floor((pct - 0.86) / 0.14 * 3), dot: '#818cf8', skyTop: '#2d3b66', skyBot: '#d98c7a', sunY: 0.30, seaTint: '#0f4c64' };
+      }
+
+      function renderScene() {
+        const phase = getDayPhaseInfo();
+        const { horizonY, shoreY, deckY, counterX, counterY, counterW, counterH, seats } = layout;
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, phase.skyTop);
+        skyGrad.addColorStop(1, phase.skyBot);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, horizonY + 4);
+
+        const sunX = W * 0.78;
+        const sunY = H * phase.sunY;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 85);
+        sunGlow.addColorStop(0, 'rgba(255, 245, 200, 0.95)');
+        sunGlow.addColorStop(0.35, 'rgba(255, 224, 150, 0.45)');
+        sunGlow.addColorStop(1, 'rgba(255, 224, 150, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        for (const cl of clouds) {
+          const cx = cl.x * W;
+          const cy = cl.y * H;
+          const s = cl.scale;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18 * s, 0, Math.PI * 2);
+          ctx.arc(cx + 18 * s, cy - 5 * s, 22 * s, 0, Math.PI * 2);
+          ctx.arc(cx + 40 * s, cy, 16 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const seaGrad = ctx.createLinearGradient(0, horizonY, 0, shoreY + 12);
+        seaGrad.addColorStop(0, phase.seaTint);
+        seaGrad.addColorStop(1, '#32b3ba');
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, horizonY, W, shoreY - horizonY + 18);
+
+        for (const b of boats) {
+          const bx = b.x * W;
+          const by = horizonY + 18 + Math.sin(simTime * 1.4 + bx) * 2;
+          const s = b.scale;
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.scale(b.dir * s, s);
+          ctx.fillStyle = '#5b3a29';
+          ctx.beginPath();
+          ctx.moveTo(-16, 0);
+          ctx.lineTo(18, 0);
+          ctx.lineTo(12, 7);
+          ctx.lineTo(-12, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fff8ee';
+          ctx.beginPath();
+          ctx.moveTo(-2, -1);
+          ctx.lineTo(-2, -26);
+          ctx.lineTo(14, -4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 2;
+        for (let row = 0; row < 3; row++) {
+          const wy = horizonY + 26 + row * 18;
+          ctx.beginPath();
+          for (let x = 0; x <= W; x += 24) {
+            const y = wy + Math.sin(x * 0.025 + simTime * (1.8 + row * 0.35) + row) * 3.5;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#f2dfc0';
+        ctx.fillRect(0, shoreY - 4, W, deckY - shoreY + 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath();
+        ctx.moveTo(0, shoreY);
+        for (let x = 0; x <= W; x += 20) {
+          ctx.lineTo(x, shoreY - 2 + Math.sin(x * 0.04 + simTime * 2.4) * 4);
+        }
+        ctx.lineTo(W, shoreY + 8);
+        ctx.lineTo(0, shoreY + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        const deckGrad = ctx.createLinearGradient(0, deckY, 0, H);
+        deckGrad.addColorStop(0, '#c69362');
+        deckGrad.addColorStop(0.5, '#b6804f');
+        deckGrad.addColorStop(1, '#98663b');
+        ctx.fillStyle = deckGrad;
+        ctx.fillRect(0, deckY, W, H - deckY);
+
+        ctx.strokeStyle = 'rgba(72, 42, 18, 0.22)';
+        ctx.lineWidth = 1.5;
+        for (let y = deckY + 22; y < H; y += 26) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#734a26';
+        ctx.fillRect(0, deckY - 12, W, 6);
+        for (let x = 18; x < W; x += 72) {
+          ctx.fillRect(x, deckY - 22, 8, 26);
+        }
+
+        drawPalm(42, deckY + 6, 1.0, 0);
+        drawPalm(W - 44, deckY + 4, 0.88, 1.8);
+
+        ctx.strokeStyle = 'rgba(40, 30, 20, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(42, deckY - 82);
+        ctx.quadraticCurveTo(W * 0.5, deckY - 38, W - 44, deckY - 78);
+        ctx.stroke();
+        for (let i = 1; i <= 9; i++) {
+          const t = i / 10;
+          const lx = (1 - t) * (1 - t) * 42 + 2 * (1 - t) * t * (W * 0.5) + t * t * (W - 44);
+          const ly = (1 - t) * (1 - t) * (deckY - 82) + 2 * (1 - t) * t * (deckY - 38) + t * t * (deckY - 78);
+          ctx.fillStyle = state.rushActive ? '#ff9f1c' : '#fff3b0';
+          ctx.beginPath();
+          ctx.arc(lx, ly + 4, state.rushActive ? 4.5 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < state.seatsLevel; i++) {
+          const seat = seats[i];
+          if (!seat) continue;
+          drawSeatTable(seat.x, seat.y, i);
+        }
+
+        drawBrewCounter(counterX, counterY, counterW, counterH);
+
+        if (state.staffLevel > 0) {
+          const visibleStaff = Math.min(state.staffLevel, 3);
+          for (let i = 0; i < visibleStaff; i++) {
+            const sx = counterX + 26 + i * 48 + Math.sin(staffWalkPhase + i * 1.4) * 9;
+            const sy = counterY - 22 + Math.cos(staffWalkPhase * 1.4 + i) * 2;
+            drawStaff(sx, sy);
+          }
+        }
+
+        const sorted = [...customers].sort((a, b) => a.y - b.y);
+        for (const c of sorted) {
+          drawCustomer(c);
+        }
+
+        for (const p of steamParticles) {
+          const alpha = Math.max(0, p.life / p.maxLife) * 0.55;
+          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const p of splashParticles) {
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = Math.max(0, p.life / 0.55);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.textAlign = 'center';
+        for (const ft of floatingTexts) {
+          const alpha = Math.min(1, ft.life / ft.maxLife * 1.4);
+          ctx.globalAlpha = alpha;
+          ctx.font = '800 13px Inter, sans-serif';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        if (state.rushActive) {
+          ctx.strokeStyle = `rgba(249, 115, 22, ${(0.35 + Math.sin(simTime * 5) * 0.15).toFixed(2)})`;
+          ctx.lineWidth = 8;
+          ctx.strokeRect(4, 4, W - 8, H - 8);
+        }
+      }
+
+      function drawPalm(x, y, scale, phaseOffset) {
+        const sway = Math.sin(simTime * 1.5 + phaseOffset) * 5;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = '#6f4e37';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 12);
+        ctx.quadraticCurveTo(-8 + sway * 0.4, -36, sway, -84);
+        ctx.stroke();
+
+        const lx = sway;
+        const ly = -84;
+        const angles = [-2.5, -1.8, -0.9, -0.2, 0.5, 1.0];
+        ctx.fillStyle = '#2d8a68';
+        for (const a of angles) {
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(a + Math.sin(simTime * 1.8 + a) * 0.06);
+          ctx.beginPath();
+          ctx.ellipse(24, 0, 26, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawBrewCounter(x, y, w, h) {
+        ctx.fillStyle = 'rgba(30, 18, 8, 0.25)';
+        roundRect(ctx, x - 4, y + 6, w + 8, h + 2, 12);
+        ctx.fill();
+
+        const awningY = y - 54;
+        const stripes = 6;
+        const sw = (w + 18) / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#e76f51' : '#fff7eb';
+          ctx.fillRect(x - 9 + i * sw, awningY, sw + 0.5, 22);
+          ctx.beginPath();
+          ctx.arc(x - 9 + i * sw + sw / 2, awningY + 22, sw / 2, 0, Math.PI);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#f4ead5';
+        roundRect(ctx, x, y, w, h, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#6d4c32';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#5c3d28';
+        roundRect(ctx, x - 4, y - 6, w + 8, 13, 6);
+        ctx.fill();
+
+        const mx = x + 16;
+        const my = y - 28;
+        ctx.fillStyle = state.brewerLevel >= 4 ? '#1e3a5f' : (state.brewerLevel >= 2 ? '#2a9d8f' : '#4a5568');
+        roundRect(ctx, mx, my, 46, 26, 6);
+        ctx.fill();
+        ctx.fillStyle = brewStationFlash > 0 ? '#fbbf24' : '#94a3b8';
+        ctx.fillRect(mx + 8, my + 6, 30, 5);
+        if (brewStationFlash > 0) {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+          ctx.beginPath();
+          ctx.arc(mx + 23, my + 12, 26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 9px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Lv.${state.brewerLevel}`, mx + 23, my + 22);
+
+        const sx = x + w - 76;
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        roundRect(ctx, sx, y - 22, 34, 20, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#a0aec0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.font = '12px sans-serif';
+        ctx.fillText('🍌', sx + 10, y - 8);
+        ctx.fillText('🥟', sx + 24, y - 8);
+
+        const jx = x + w - 26;
+        if (state.tipLevel > 0) {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+          roundRect(ctx, jx - 9, y - 20, 18, 18, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#0284c7';
+          ctx.stroke();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(jx, y - 9, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+          ctx.setLineDash([2, 2]);
+          roundRect(ctx, jx - 7, y - 16, 14, 14, 4);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = '#143242';
+        ctx.font = '800 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('KEDAI PESISIR', x + w / 2, y + 31);
+        ctx.fillStyle = '#0f766e';
+        ctx.font = '600 9px Inter, sans-serif';
+        ctx.fillText('Klik untuk seduh cepat', x + w / 2, y + 43);
+      }
+
+      function drawSeatTable(x, y, idx) {
+        ctx.fillStyle = 'rgba(25, 16, 8, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 18, 24, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#6b4226';
+        ctx.beginPath();
+        ctx.arc(x, y - 11, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#faf0dc';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 7, 22, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#8b5e34';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 8px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`#${idx + 1}`, x, y + 10);
+      }
+
+      function drawStaff(x, y) {
+        ctx.fillStyle = '#0f766e';
+        roundRect(ctx, x - 9, y - 12, 18, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#e0ac69';
+        ctx.beginPath();
+        ctx.arc(x, y - 20, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e76f51';
+        ctx.beginPath();
+        ctx.arc(x, y - 23, 8.5, Math.PI, 0);
+        ctx.fill();
+      }
+
+      function drawCustomer(c) {
+        const isWalking = c.state === 'WALK_TO_SEAT' || c.state === 'LEAVING';
+        const bob = isWalking ? Math.abs(Math.sin(c.bobPhase)) * 3.5 : 0;
+        const x = c.x;
+        const y = c.y - bob;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y + 8, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = c.angry ? '#991b1b' : c.palette.shirt;
+        roundRect(ctx, x - 10, y - 14, 20, 22, 8);
+        ctx.fill();
+
+        ctx.fillStyle = c.palette.skin;
+        ctx.beginPath();
+        ctx.arc(x, y - 22, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = c.palette.hair;
+        ctx.beginPath();
+        ctx.arc(x, y - 24, 9.5, Math.PI, 0);
+        ctx.fill();
+
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.arc(x - 3, y - 21, 1.3, 0, Math.PI * 2);
+        ctx.arc(x + 3, y - 21, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (c.state === 'QUEUED' || c.state === 'WAITING_BREW' || c.state === 'SERVED') {
+          const bubbleY = y - 48;
+          ctx.fillStyle = 'rgba(255,255,255,0.95)';
+          roundRect(ctx, x - 13, bubbleY - 11, 26, 20, 8);
+          ctx.fill();
+          ctx.strokeStyle = c.state === 'SERVED' ? '#10b981' : 'rgba(20,50,66,0.2)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(c.state === 'SERVED' ? '😋' : c.order.icon, x, bubbleY + 4);
+        }
+
+        if (c.state === 'QUEUED' || c.state === 'WAITING_BREW' || c.state === 'WALK_TO_SEAT') {
+          const ratio = Math.max(0, Math.min(1, c.patience / c.maxPatience));
+          const barW = 30;
+          const barH = 5;
+          const bx = x - barW / 2;
+          const by = y - 34;
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+          roundRect(ctx, bx - 1, by - 1, barW + 2, barH + 2, 3);
+          ctx.fill();
+
+          ctx.fillStyle = ratio > 0.55 ? '#22c55e' : (ratio > 0.28 ? '#f59e0b' : '#ef4444');
+          roundRect(ctx, bx, by, barW * ratio, barH, 2.5);
+          ctx.fill();
+        }
+
+        if (c.state === 'WAITING_BREW' && c.brewProgress > 0) {
+          const barW = 32;
+          const barH = 5;
+          const bx = x - barW / 2;
+          const by = y + 12;
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          roundRect(ctx, bx - 1, by - 1, barW + 2, barH + 2, 3);
+          ctx.fill();
+          ctx.fillStyle = '#0ea5e9';
+          roundRect(ctx, bx, by, barW * c.brewProgress, barH, 2.5);
+          ctx.fill();
+        }
+      }
+
+      function roundRect(ctx2, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx2.beginPath();
+        ctx2.moveTo(x + rr, y);
+        ctx2.arcTo(x + w, y, x + w, y + h, rr);
+        ctx2.arcTo(x + w, y + h, x, y + h, rr);
+        ctx2.arcTo(x, y + h, x, y, rr);
+        ctx2.arcTo(x, y, x + w, y, rr);
+        ctx2.closePath();
+      }
+
+      // ---- HUD & Upgrade Shop Rendering ----
+      function updateHUD() {
+        const cashDisplay = Math.floor(state.cash);
+        const incomePerSec = getMeasuredIncomePerSec();
+        const satPct = getSatisfactionPct();
+        const phase = getDayPhaseInfo();
+
+        hudCash.textContent = cashDisplay.toLocaleString('id-ID');
+        hudIncome.textContent = `${incomePerSec.toFixed(1)}/dtk`;
+        hudSatisfaction.textContent = `${satPct}%`;
+        hudSatIcon.textContent = satPct >= 80 ? '😊' : (satPct >= 50 ? '😐' : '😟');
+
+        const hh = String(phase.hour).padStart(2, '0');
+        const mm = String(Math.floor((state.dayClockSec % 10) * 6)).padStart(2, '0');
+        hudDay.textContent = `Hari ${state.day} · ${hh}:${mm}`;
+        hudPhase.textContent = phase.label;
+        hudPhaseDot.style.backgroundColor = phase.dot;
+
+        if (state.rushActive) {
+          rushBadge.classList.remove('hidden');
+          rushBadge.classList.add('flex');
+          rushTimerEl.textContent = `${Math.ceil(state.rushRemaining)}s`;
+          rushShopNote.textContent = 'Rush 2× Aktif';
+          rushShopNote.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-300';
+        } else {
+          rushBadge.classList.add('hidden');
+          rushBadge.classList.remove('flex');
+          rushShopNote.textContent = 'Normal 1×';
+          rushShopNote.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70';
+        }
+
+        if (state.rushActive) {
+          cycleLabel.textContent = '🔥 Rush Hour 2× sedang berlangsung!';
+          cycleCountdown.textContent = `${Math.ceil(state.rushRemaining)} dtk`;
+          cycleProgress.style.width = `${Math.max(4, (state.rushRemaining / RUSH_DURATION) * 100)}%`;
+        } else {
+          let nextRush = RUSH_START_1 - state.dayClockSec;
+          if (nextRush <= 0) nextRush = RUSH_START_2 - state.dayClockSec;
+          if (nextRush <= 0) nextRush = (DAY_LENGTH_SEC - state.dayClockSec) + RUSH_START_1;
+          cycleLabel.textContent = 'Rush Hour berikutnya (2× tamu)';
+          cycleCountdown.textContent = `${Math.ceil(nextRush)} dtk`;
+          const dayPct = (state.dayClockSec / DAY_LENGTH_SEC) * 100;
+          cycleProgress.style.width = `${Math.min(100, Math.max(4, dayPct))}%`;
+        }
+
+        const seatedCount = customers.filter((c) => c.seatIndex >= 0).length;
+        const queueCount = getQueueList().length;
+        statSeats.textContent = `🪑 Kursi: ${seatedCount}/${state.seatsLevel}`;
+        statQueue.textContent = `🚶 Antre: ${queueCount}`;
+        statServed.textContent = `☕ Terlayani: ${state.servedCount}`;
+
+        UPGRADE_DEFS.forEach((def) => {
+          const btn = document.getElementById(`upg-btn-${def.id}`);
+          if (!btn) return;
+          const prev = calcUpgradePreview(def);
+          if (prev.isMax) {
+            btn.disabled = true;
+            btn.className = 'w-full py-2 px-3 rounded-xl text-xs font-bold bg-slate-200 text-slate-500 cursor-not-allowed';
+          } else {
+            const canBuy = state.cash >= prev.cost;
+            btn.disabled = !canBuy;
+            btn.className = canBuy
+              ? 'btn-press w-full py-2 px-3 rounded-xl text-xs font-extrabold bg-teal-700 hover:bg-teal-600 text-white shadow-sm transition cursor-pointer flex items-center justify-between'
+              : 'w-full py-2 px-3 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-500 cursor-not-allowed flex items-center justify-between';
+          }
+        });
+      }
+
+      function renderShop() {
+        upgradeList.innerHTML = '';
+        for (const def of UPGRADE_DEFS) {
+          const prev = calcUpgradePreview(def);
+          const efficiencyPct = prev.isMax
+            ? 100
+            : Math.max(12, Math.min(100, Math.round(100 - (prev.paybackSec / 180) * 100)));
+          const effColor = prev.paybackSec <= 45 ? 'bg-emerald-500' : (prev.paybackSec <= 95 ? 'bg-amber-500' : 'bg-orange-500');
+          const canBuy = !prev.isMax && state.cash >= prev.cost;
+
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl bg-white border border-slate-900/10 p-3 shadow-xs';
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-base shrink-0">${def.icon}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${def.name}</div>
+                  <div class="text-[10px] font-medium text-slate-500">${def.shortLabel}</div>
+                </div>
+              </div>
+              <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                Lv ${prev.curLvl}/${def.maxLevel}
+              </span>
+            </div>
+
+            <p class="text-[11px] text-slate-600 mt-2">${prev.isMax ? 'Sudah mencapai level maksimal.' : def.desc(prev.curLvl)}</p>
+
+            ${prev.isMax ? '' : `
+              <div class="mt-2 p-2 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                <div class="flex items-center justify-between text-[10px]">
+                  <span class="font-semibold text-slate-600">Pratinjau Biaya vs Pendapatan</span>
+                  <span class="font-extrabold text-emerald-700 tabular-nums">+${prev.deltaIncome.toFixed(2)}/dtk</span>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-600 tabular-nums">
+                  <span>Rasio: <strong class="text-slate-800">${prev.ratio.toFixed(1)}</strong> koin / +1/dtk</span>
+                  <span>Balik modal: <strong class="text-slate-800">~${Math.ceil(prev.paybackSec)} dtk</strong></span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div class="h-full rounded-full ${effColor}" style="width: ${efficiencyPct}%"></div>
+                </div>
+              </div>
+            `}
+
+            <div class="mt-2.5">
+              <button
+                id="upg-btn-${def.id}"
+                data-upgrade-id="${def.id}"
+                type="button"
+                ${prev.isMax || !canBuy ? 'disabled' : ''}
+                class="${prev.isMax
+                  ? 'w-full py-2 px-3 rounded-xl text-xs font-bold bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : (canBuy
+                    ? 'btn-press w-full py-2 px-3 rounded-xl text-xs font-extrabold bg-teal-700 hover:bg-teal-600 text-white shadow-sm transition cursor-pointer flex items-center justify-between'
+                    : 'w-full py-2 px-3 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-500 cursor-not-allowed flex items-center justify-between')}"
+              >
+                ${prev.isMax
+                  ? 'MAKSIMAL'
+                  : `<span>Beli Upgrade</span><span class="tabular-nums">🪙 ${prev.cost.toLocaleString('id-ID')}</span>`}
+              </button>
+            </div>
+          `;
+          upgradeList.appendChild(card);
+        }
+
+        upgradeList.querySelectorAll('button[data-upgrade-id]').forEach((btn) => {
+          btn.addEventListener('click', () => buyUpgrade(btn.dataset.upgradeId));
+        });
+      }
+
+      function buyUpgrade(id) {
+        ensureAudio();
+        const def = UPGRADE_DEFS.find((u) => u.id === id);
+        if (!def) return;
+        const prev = calcUpgradePreview(def);
+        if (prev.isMax || state.cash < prev.cost) return;
+
+        state.cash -= prev.cost;
+        if (id === 'brewer') state.brewerLevel += 1;
+        else if (id === 'seats') state.seatsLevel += 1;
+        else if (id === 'tipjar') state.tipLevel += 1;
+        else if (id === 'staff') state.staffLevel += 1;
+
+        sfxUpgrade();
+        showToast(`${def.icon} ${def.name} ditingkatkan ke Lv ${getUpgradeLevel(id)}!`);
+        saveGame(true);
+        renderShop();
+        updateHUD();
+      }
+
+      // ---- Canvas Click / Touch Interaction ----
+      function handleCanvasPointer(ev) {
+        if (paused) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = ev.clientX - rect.left;
+        const py = ev.clientY - rect.top;
+
+        let tappedCustomer = null;
+        let minDist = 36;
+        for (const c of customers) {
+          if (c.state === 'WAITING_BREW') {
+            const d = Math.hypot(c.x - px, c.y - 16 - py);
+            if (d < minDist) {
+              minDist = d;
+              tappedCustomer = c;
+            }
+          }
+        }
+        if (tappedCustomer) {
+          manualBrewBoost(tappedCustomer);
+          return;
+        }
+
+        if (
+          px >= layout.counterX - 12 &&
+          px <= layout.counterX + layout.counterW + 12 &&
+          py >= layout.counterY - 56 &&
+          py <= layout.counterY + layout.counterH + 12
+        ) {
+          manualBrewBoost(null);
+        }
+      }
+
+      // ---- Game Loop ----
+      let lastFrameTime = 0;
+      let rafId = null;
+
+      function loop(ts) {
+        if (!lastFrameTime) lastFrameTime = ts;
+        const dt = Math.min(0.05, (ts - lastFrameTime) / 1000);
+        lastFrameTime = ts;
+
+        if (!paused) {
+          updateSimulation(dt);
+        }
+        renderScene();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // ---- Controls Wiring ----
+      function togglePause() {
+        paused = !paused;
+        pauseOverlay.classList.toggle('hidden', !paused);
+        btnPause.textContent = paused ? '▶ Lanjut' : '⏸ Jeda';
+      }
+
+      function toggleMute() {
+        state.muted = !state.muted;
+        btnMute.textContent = state.muted ? '🔇' : '🔊';
+        saveGame(false);
+      }
+
+      function resetAllProgress() {
+        state = createInitialState();
+        customers = [];
+        floatingTexts = [];
+        steamParticles = [];
+        splashParticles = [];
+        incomeEvents = [];
+        spawnTimer = 1.2;
+        simTime = 0;
+        paused = false;
+        pauseOverlay.classList.add('hidden');
+        btnPause.textContent = '⏸ Jeda';
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_err) {}
+        saveGame(true);
+        resetModal.classList.add('hidden');
+        spawnCustomer();
+        renderShop();
+        updateHUD();
+        showToast('🔄 Kedai direset ke 200 koin, 1 mesin, 2 kursi');
+      }
+
+      canvas.addEventListener('pointerdown', handleCanvasPointer);
+      btnBrewBoost.addEventListener('click', () => manualBrewBoost(null));
+      btnPause.addEventListener('click', togglePause);
+      document.getElementById('btn-resume-overlay').addEventListener('click', togglePause);
+      btnMute.addEventListener('click', toggleMute);
+      document.getElementById('btn-reset').addEventListener('click', () => resetModal.classList.remove('hidden'));
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => resetModal.classList.add('hidden'));
+      document.getElementById('btn-confirm-reset').addEventListener('click', resetAllProgress);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !paused && resetModal.classList.contains('hidden')) {
+          e.preventDefault();
+          manualBrewBoost(null);
+        } else if (e.key === 'p' || e.key === 'P') {
+          togglePause();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        realignQueueTargets();
+        for (const c of customers) {
+          if (c.seatIndex >= 0 && layout.seats[c.seatIndex]) {
+            c.targetX = layout.seats[c.seatIndex].x;
+            c.targetY = layout.seats[c.seatIndex].y - 4;
+            if (c.state === 'WAITING_BREW' || c.state === 'SERVED') {
+              c.x = c.targetX;
+              c.y = c.targetY;
+            }
+          }
+        }
+      });
+
+      window.addEventListener('load', () => {
+        const hadSave = loadGame();
+        btnMute.textContent = state.muted ? '🔇' : '🔊';
+        resizeCanvas();
+        renderShop();
+        updateHUD();
+        spawnCustomer();
+        if (hadSave) {
+          showToast(`🌊 Selamat datang kembali! Progres Hari ${state.day} dimuat.`);
+        }
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
